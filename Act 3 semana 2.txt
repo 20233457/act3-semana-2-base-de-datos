@@ -1,0 +1,288 @@
+DROP DATABASE IF EXISTS banco;
+CREATE DATABASE banco CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE banco;
+
+CREATE TABLE Clientes (
+  Cliente_ID INT AUTO_INCREMENT PRIMARY KEY,
+  CURP VARCHAR(20) UNIQUE NOT NULL,
+  Nombre VARCHAR(100) NOT NULL,
+  Apellido VARCHAR(150) NOT NULL,
+  Telefono VARCHAR(20),
+  Direccion VARCHAR(200),
+  fecha_nacimiento DATE,
+  fecha_registro DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE Empleados (
+  Empleado_ID INT AUTO_INCREMENT PRIMARY KEY,
+  CURP VARCHAR(20) UNIQUE NOT NULL,
+  Nombre VARCHAR(100) NOT NULL,
+  Apellido VARCHAR(150) NOT NULL,
+  Puesto VARCHAR(50) NOT NULL,
+  Departamento VARCHAR(50) NOT NULL,
+  Sucursal VARCHAR(50) NOT NULL,
+  Salario DECIMAL(10,2),
+  Fecha_contratacion DATE,
+  Email VARCHAR(300) UNIQUE NOT NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE Sucursales (
+  Sucursal_ID INT AUTO_INCREMENT PRIMARY KEY,
+  Nombre VARCHAR(100) NOT NULL,
+  Direccion VARCHAR(200),
+  Ciudad VARCHAR(50),
+  Estado VARCHAR(50),
+  Codigo_Postal VARCHAR(10),
+  Telefono VARCHAR(20)
+) ENGINE=InnoDB;
+
+CREATE TABLE Cuentas (
+  Cuenta_ID INT AUTO_INCREMENT PRIMARY KEY,
+  Cliente_ID INT NOT NULL,
+  Tipo_Cuenta ENUM('Ahorro','Debito','Plazo fijo') NOT NULL,
+  Saldo DECIMAL(10,2) DEFAULT 0.00,
+  Fecha_Apertura DATETIME DEFAULT CURRENT_TIMESTAMP,
+  Estado ENUM('Activa','Bloqueada') DEFAULT 'Activa',
+  CONSTRAINT fk_cuentas_cliente FOREIGN KEY (Cliente_ID) REFERENCES Clientes(Cliente_ID) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE Transferencias (
+  Transferencia_ID INT AUTO_INCREMENT PRIMARY KEY,
+  Cuenta_Origen_ID INT NOT NULL,
+  Cuenta_Destino_ID INT NOT NULL,
+  Importe DECIMAL(10,2) NOT NULL,
+  Fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+  Estado ENUM('Pendiente','Completada','Fallida') DEFAULT 'Pendiente',
+  Motivo VARCHAR(300),
+  CONSTRAINT fk_transf_origen FOREIGN KEY (Cuenta_Origen_ID) REFERENCES Cuentas(Cuenta_ID) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_transf_destino FOREIGN KEY (Cuenta_Destino_ID) REFERENCES Cuentas(Cuenta_ID) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE Transacciones (
+  Transaccion_ID INT AUTO_INCREMENT PRIMARY KEY,
+  Cuenta_ID INT NOT NULL,
+  Tipo ENUM('Deposito','Retiro','Pago','Comision','Ajuste','Transferencia') NOT NULL,
+  Importe DECIMAL(10,2) NOT NULL,
+  Fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+  Descripcion VARCHAR(300),
+  Transferencia_ID INT NULL,
+  CONSTRAINT fk_transacc_cuenta FOREIGN KEY (Cuenta_ID) REFERENCES Cuentas(Cuenta_ID) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_transacc_transfer FOREIGN KEY (Transferencia_ID) REFERENCES Transferencias(Transferencia_ID) ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE Prestamos (
+  Prestamo_ID INT AUTO_INCREMENT PRIMARY KEY,
+  Cliente_ID INT NOT NULL,
+  Cuenta_Desembolso_ID INT NULL,
+  Cuenta_Pago_ID INT NULL,
+  Monto DECIMAL(12,2) NOT NULL,
+  Tasa_Interes DECIMAL(5,2) NOT NULL,
+  Plazo_Meses INT NOT NULL,
+  Estado ENUM('Vigente','Liquidado','Mora','Cancelado') DEFAULT 'Vigente',
+  Fecha_Contratacion DATETIME DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_prestamo_cliente FOREIGN KEY (Cliente_ID) REFERENCES Clientes(Cliente_ID) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_prestamo_desembolso FOREIGN KEY (Cuenta_Desembolso_ID) REFERENCES Cuentas(Cuenta_ID) ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_prestamo_pago FOREIGN KEY (Cuenta_Pago_ID) REFERENCES Cuentas(Cuenta_ID) ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE TarjetasCredito (
+  Tarjeta_ID INT AUTO_INCREMENT PRIMARY KEY,
+  Cliente_ID INT NOT NULL,
+  Cuenta_Pago_ID INT NULL,
+  Numero_Tarjeta VARCHAR(20) UNIQUE NOT NULL,
+  Marca VARCHAR(10) NOT NULL,
+  Limite_Credito DECIMAL(12,2) NOT NULL,
+  Saldo_Actual DECIMAL(12,2) DEFAULT 0.00,
+  Fecha_Emision DATETIME DEFAULT CURRENT_TIMESTAMP,
+  Fecha_Vencimiento DATETIME NOT NULL,
+  Estado ENUM('Activa','Bloqueada','Vencida') DEFAULT 'Activa',
+  CONSTRAINT fk_tarjeta_cliente FOREIGN KEY (Cliente_ID) REFERENCES Clientes(Cliente_ID) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_tarjeta_cuenta FOREIGN KEY (Cuenta_Pago_ID) REFERENCES Cuentas(Cuenta_ID) ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE Empleados_Sucursales (
+  Empleado_ID INT NOT NULL,
+  Sucursal_ID INT NOT NULL,
+  Fecha_Asignacion DATE NOT NULL,
+  Rol ENUM('Titular','Apoyo') DEFAULT 'Apoyo',
+  PRIMARY KEY (Empleado_ID, Sucursal_ID),
+  CONSTRAINT fk_es_emp FOREIGN KEY (Empleado_ID) REFERENCES Empleados(Empleado_ID) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_es_suc FOREIGN KEY (Sucursal_ID) REFERENCES Sucursales(Sucursal_ID) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE Auditoria (
+  Auditoria_ID INT AUTO_INCREMENT PRIMARY KEY,
+  Tabla_Afectada VARCHAR(50) NOT NULL,
+  Registro_ID INT,
+  Fecha_Auditoria DATETIME DEFAULT CURRENT_TIMESTAMP,
+  Usuario VARCHAR(100),
+  Detalles TEXT
+) ENGINE=InnoDB;
+
+INSERT INTO Clientes (Cliente_ID, CURP, Nombre, Apellido, Telefono, Direccion, fecha_nacimiento) VALUES
+(1,'CURP0001','Ana','Lopez','6621111111','Calle 1 #100','1990-01-15'),
+(2,'CURP0002','Bruno','Garcia','6622222222','Calle 2 #200','1988-03-20'),
+(3,'CURP0003','Carlos','Hernandez','6623333333','Calle 3 #300','1992-07-10'),
+(4,'CURP0004','Diana','Martinez','6624444444','Calle 4 #400','1995-05-05'),
+(5,'CURP0005','Eduardo','Sanchez','6625555555','Calle 5 #500','1985-12-01'),
+(6,'CURP0006','Fernanda','Gomez','6626666666','Calle 6 #600','1993-09-09'),
+(7,'CURP0007','Gustavo','Diaz','6627777777','Calle 7 #700','1991-11-11'),
+(8,'CURP0008','Helena','Ruiz','6628888888','Calle 8 #800','1996-04-22'),
+(9,'CURP0009','Ivan','Torres','6629999999','Calle 9 #900','1989-08-18'),
+(10,'CURP0010','Julia','Perez','6620000000','Calle 10 #1000','1994-02-28');
+
+INSERT INTO Empleados (Empleado_ID, CURP, Nombre, Apellido, Puesto, Departamento, Sucursal, Salario, Fecha_contratacion, Email) VALUES
+(1,'ECURP001','Luis','Mendoza','Cajero','Operaciones','Centro','12000.00','2020-01-10','luis.mendoza@banco.com'),
+(2,'ECURP002','Marina','Soto','Ejecutivo','Banca','Norte','18000.00','2019-06-05','marina.soto@banco.com'),
+(3,'ECURP003','Ramon','Prieto','Gerente','Administracion','Centro','25000.00','2018-03-21','ramon.prieto@banco.com'),
+(4,'ECURP004','Alma','Romero','Analista','Riesgos','Sur','20000.00','2021-11-02','alma.romero@banco.com'),
+(5,'ECURP005','Ximena','Ibarra','Soporte','TI','Oeste','17000.00','2022-07-15','ximena.ibarra@banco.com'),
+(6,'ECURP006','Oscar','Navarro','Cajero','Operaciones','Norte','12000.00','2020-12-12','oscar.navarro@banco.com'),
+(7,'ECURP007','Pablo','Rios','Ejecutivo','Banca','Este','18000.00','2017-02-28','pablo.rios@banco.com'),
+(8,'ECURP008','Sofia','Vega','Gerente','Administracion','Sur','26000.00','2016-09-09','sofia.vega@banco.com'),
+(9,'ECURP009','Teresa','Quintero','Analista','Riesgos','Oeste','20500.00','2021-04-04','teresa.quintero@banco.com'),
+(10,'ECURP010','Victor','Acosta','Soporte','TI','Este','17500.00','2022-01-19','victor.acosta@banco.com');
+
+INSERT INTO Sucursales (Sucursal_ID, Nombre, Direccion, Ciudad, Estado, Codigo_Postal, Telefono) VALUES
+(1,'Centro','Av. Principal 100','Hermosillo','Sonora','83000','6621110001'),
+(2,'Norte','Av. Norte 200','Hermosillo','Sonora','83010','6621110002'),
+(3,'Sur','Av. Sur 300','Hermosillo','Sonora','83020','6621110003'),
+(4,'Este','Av. Este 400','Hermosillo','Sonora','83030','6621110004'),
+(5,'Oeste','Av. Oeste 500','Hermosillo','Sonora','83040','6621110005'),
+(6,'Centro II','Calle Centro 600','Hermosillo','Sonora','83050','6621110006'),
+(7,'Villa de Seris','Blvd Seris 700','Hermosillo','Sonora','83060','6621110007'),
+(8,'San Benito','Calle San Benito 800','Hermosillo','Sonora','83070','6621110008'),
+(9,'Pitic','Blvd Pitic 900','Hermosillo','Sonora','83080','6621110009'),
+(10,'Universidad','Blvd Univer 1000','Hermosillo','Sonora','83090','6621110010');
+
+INSERT INTO Empleados_Sucursales (Empleado_ID, Sucursal_ID, Fecha_Asignacion, Rol) VALUES
+(1,1,'2020-01-10','Titular'),
+(2,2,'2019-06-05','Titular'),
+(3,1,'2018-03-21','Titular'),
+(4,3,'2021-11-02','Apoyo'),
+(5,5,'2022-07-15','Apoyo'),
+(6,2,'2020-12-12','Apoyo'),
+(7,4,'2017-02-28','Titular'),
+(8,3,'2016-09-09','Titular'),
+(9,5,'2021-04-04','Apoyo'),
+(10,4,'2022-01-19','Apoyo');
+
+INSERT INTO Cuentas (Cuenta_ID, Cliente_ID, Tipo_Cuenta, Saldo, Fecha_Apertura, Estado) VALUES
+(1,1,'Ahorro',15000.00,'2023-01-10 10:00:00','Activa'),
+(2,2,'Debito',2500.00,'2022-05-05 14:30:00','Activa'),
+(3,3,'Plazo fijo',50000.00,'2021-03-03 09:00:00','Activa'),
+(4,4,'Ahorro',8000.00,'2024-07-07 12:00:00','Activa'),
+(5,5,'Debito',1200.00,'2020-08-08 08:45:00','Bloqueada'),
+(6,6,'Ahorro',23000.00,'2022-10-10 11:15:00','Activa'),
+(7,7,'Debito',900.00,'2019-11-11 16:20:00','Activa'),
+(8,8,'Plazo fijo',100000.00,'2023-12-12 10:10:00','Activa'),
+(9,9,'Ahorro',4500.00,'2021-01-01 13:13:00','Activa'),
+(10,10,'Debito',600.00,'2024-02-02 09:25:00','Activa');
+
+INSERT INTO Transferencias (Transferencia_ID, Cuenta_Origen_ID, Cuenta_Destino_ID, Importe, Fecha, Estado, Motivo) VALUES
+(1,1,2,500.00,'2024-09-01 10:00:00','Completada','Pago servicio'),
+(2,2,3,200.00,'2024-09-02 11:00:00','Completada','Ahorro'),
+(3,3,4,1000.00,'2024-09-03 12:00:00','Completada','Prestamo a amiga'),
+(4,4,5,300.00,'2024-09-04 13:00:00','Fallida','Error destino'),
+(5,5,6,150.00,'2024-09-05 14:00:00','Pendiente','Compra'),
+(6,6,7,700.00,'2024-09-06 15:00:00','Completada','Renta'),
+(7,7,8,50.00,'2024-09-07 16:00:00','Completada','Comision'),
+(8,8,9,1200.00,'2024-09-08 17:00:00','Completada','Inversion'),
+(9,9,10,350.00,'2024-09-09 18:00:00','Completada','Varios'),
+(10,10,1,75.00,'2024-09-10 19:00:00','Completada','Devolucion');
+
+INSERT INTO Transacciones (Transaccion_ID, Cuenta_ID, Tipo, Importe, Fecha, Descripcion, Transferencia_ID) VALUES
+(1,1,'Deposito',1000.00,'2024-08-01 09:00:00','Deposito ventanilla',NULL),
+(2,2,'Retiro',200.00,'2024-08-02 10:00:00','Retiro cajero',NULL),
+(3,3,'Comision',30.00,'2024-08-03 11:00:00','Manejo cuenta',NULL),
+(4,1,'Transferencia',500.00,'2024-09-01 10:00:00','Salida a cta 2',1),
+(5,2,'Transferencia',500.00,'2024-09-01 10:00:00','Entrada desde cta 1',1),
+(6,6,'Transferencia',700.00,'2024-09-06 15:00:00','Salida a cta 7',6),
+(7,7,'Transferencia',700.00,'2024-09-06 15:00:00','Entrada desde cta 6',6),
+(8,8,'Transferencia',1200.00,'2024-09-08 17:00:00','Salida a cta 9',8),
+(9,9,'Transferencia',1200.00,'2024-09-08 17:00:00','Entrada desde cta 8',8),
+(10,10,'Pago',100.00,'2024-08-10 12:00:00','Pago tarjeta tienda',NULL);
+
+INSERT INTO Prestamos (Prestamo_ID, Cliente_ID, Cuenta_Desembolso_ID, Cuenta_Pago_ID, Monto, Tasa_Interes, Plazo_Meses, Estado, Fecha_Contratacion) VALUES
+(1,1,1,1,20000.00,12.50,24,'Vigente','2023-02-01 10:00:00'),
+(2,2,2,2,15000.00,10.00,18,'Vigente','2022-06-01 10:00:00'),
+(3,3,3,3,50000.00,9.80,36,'Vigente','2021-04-01 10:00:00'),
+(4,4,4,4,8000.00,14.20,12,'Liquidado','2023-08-01 10:00:00'),
+(5,5,5,6,10000.00,13.00,12,'Mora','2024-01-15 10:00:00'),
+(6,6,6,6,30000.00,11.50,24,'Vigente','2022-11-10 10:00:00'),
+(7,7,7,7,7000.00,16.00,10,'Cancelado','2020-12-12 10:00:00'),
+(8,8,8,8,120000.00,8.75,48,'Vigente','2024-03-05 10:00:00'),
+(9,9,9,9,9000.00,15.00,12,'Vigente','2021-06-06 10:00:00'),
+(10,10,10,10,6000.00,17.50,8,'Vigente','2024-04-04 10:00:00');
+
+INSERT INTO TarjetasCredito (Tarjeta_ID, Cliente_ID, Cuenta_Pago_ID, Numero_Tarjeta, Marca, Limite_Credito, Saldo_Actual, Fecha_Emision, Fecha_Vencimiento, Estado) VALUES
+(1,1,1,'4111111111111111','VISA',30000.00,1200.00,'2023-01-10 00:00:00','2027-01-10 00:00:00','Activa'),
+(2,2,2,'5555555555554444','MC',25000.00,500.00,'2022-05-05 00:00:00','2026-05-05 00:00:00','Activa'),
+(3,3,3,'4012888888881881','VISA',50000.00,0.00,'2021-03-03 00:00:00','2025-03-03 00:00:00','Vencida'),
+(4,4,4,'4222222222222','VISA',15000.00,800.00,'2024-07-07 00:00:00','2028-07-07 00:00:00','Activa'),
+(5,5,6,'5105105105105100','MC',20000.00,3000.00,'2020-08-08 00:00:00','2024-08-08 00:00:00','Vencida'),
+(6,6,6,'378282246310005','AMEX',40000.00,2500.00,'2022-10-10 00:00:00','2026-10-10 00:00:00','Activa'),
+(7,7,7,'6011111111111117','DISC',18000.00,200.00,'2019-11-11 00:00:00','2023-11-11 00:00:00','Vencida'),
+(8,8,8,'3530111333300000','JCB',60000.00,5000.00,'2023-12-12 00:00:00','2027-12-12 00:00:00','Activa'),
+(9,9,9,'3566002020360505','JCB',22000.00,1500.00,'2021-01-01 00:00:00','2025-01-01 00:00:00','Vencida'),
+(10,10,10,'30569309025904','DCLB',12000.00,600.00,'2024-02-02 00:00:00','2028-02-02 00:00:00','Activa');
+
+INSERT INTO Auditoria (Auditoria_ID, Tabla_Afectada, Registro_ID, Usuario, Detalles) VALUES
+(1,'Clientes',1,'admin','Alta de cliente'),
+(2,'Cuentas',1,'luis.mendoza','Apertura de cuenta'),
+(3,'Transferencias',1,'sistema','Transferencia completada'),
+(4,'Transacciones',1,'sistema','Registro de deposito'),
+(5,'Prestamos',1,'ramon.prieto','Contrato de prestamo firmado'),
+(6,'TarjetasCredito',1,'sistema','Emision de tarjeta'),
+(7,'Empleados',3,'sofia.vega','Actualizacion salario'),
+(8,'Sucursales',2,'admin','Alta sucursal norte'),
+(9,'Empleados_Sucursales',1,'admin','Asignacion inicial'),
+(10,'Cuentas',5,'sistema','Cuenta bloqueada por riesgo');
+
+SELECT c.Cliente_ID, c.Nombre, c.Apellido, cu.Cuenta_ID, cu.Saldo
+FROM Clientes c
+JOIN Cuentas cu ON cu.Cliente_ID = c.Cliente_ID
+WHERE cu.Estado = 'Activa';
+
+SELECT t.Transferencia_ID, o.Cuenta_ID AS Origen, d.Cuenta_ID AS Destino, t.Importe, t.Fecha,
+       co.Nombre AS Nombre_Origen, cd.Nombre AS Nombre_Destino
+FROM Transferencias t
+JOIN Cuentas o ON o.Cuenta_ID = t.Cuenta_Origen_ID
+JOIN Cuentas d ON d.Cuenta_ID = t.Cuenta_Destino_ID
+JOIN Clientes co ON co.Cliente_ID = o.Cliente_ID
+JOIN Clientes cd ON cd.Cliente_ID = d.Cliente_ID
+WHERE t.Estado = 'Completada';
+
+SELECT Tipo_Cuenta, AVG(Saldo) AS Saldo_Promedio
+FROM Cuentas
+GROUP BY Tipo_Cuenta;
+
+ALTER TABLE Transacciones ADD INDEX idx_transacciones_fecha (Fecha);
+
+SELECT Transaccion_ID, Cuenta_ID, Tipo, Importe, Fecha
+FROM Transacciones
+WHERE Fecha BETWEEN '2024-09-01' AND '2024-09-10';
+
+SELECT p.Prestamo_ID, p.Monto, p.Tasa_Interes, p.Plazo_Meses, c.Nombre, c.Apellido
+FROM Prestamos p
+JOIN Clientes c ON c.Cliente_ID = p.Cliente_ID
+WHERE p.Estado = 'Vigente';
+
+SELECT Tarjeta_ID, Numero_Tarjeta,
+  CASE Estado
+    WHEN 'Activa' THEN 'Tarjeta activa'
+    WHEN 'Bloqueada' THEN 'Tarjeta bloqueada'
+    ELSE 'Tarjeta vencida'
+  END AS Estado_Legible
+FROM TarjetasCredito;
+
+SELECT tr.Transferencia_ID, tr.Importe, tr.Estado, tx.Transaccion_ID, tx.Cuenta_ID
+FROM Transferencias tr
+JOIN Transacciones tx ON tx.Transferencia_ID = tr.Transferencia_ID;
+
+SELECT c.Cliente_ID, c.Nombre, c.Apellido,
+       (SELECT SUM(Saldo) FROM Cuentas cu WHERE cu.Cliente_ID = c.Cliente_ID) AS Saldo_Total
+FROM Clientes c
+HAVING Saldo_Total > 20000;
+
+ALTER TABLE Cuentas ADD COLUMN Fecha_Actualizacion DATETIME NULL DEFAULT NULL;
